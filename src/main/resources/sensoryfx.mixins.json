@@ -1,0 +1,17 @@
+{
+  "required": true,
+  "compatibilityLevel": "JAVA_25",
+  "package": "io.mcmaster.sensoryfx.mixin",
+  "client": [
+    "SoundShakeHook",
+    "SoundAberrationHook",
+    "FovShakeHook",
+    "CameraShakeHook",
+    "ShakeTickHook",
+    "PlayerFallHook",
+    "ShatterLibAberrationFixHook"
+  ],
+  "injectors": {
+    "defaultRequire": 1
+  }
+}

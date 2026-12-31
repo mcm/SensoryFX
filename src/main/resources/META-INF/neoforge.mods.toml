@@ -1,0 +1,37 @@
+modLoader = "javafml"
+loaderVersion = "[4,)"
+license = "MIT"
+
+[[mods]]
+modId = "sensoryfx"
+version = "1.0.0+26.1.2"
+displayName = "SensoryFX"
+authors = "SensoryFX Contributors"
+description = '''Client-side visual feedback effects for Minecraft: sound-driven camera shake, entity ribbon trails, and chromatic aberration.'''
+
+[[mixins]]
+config = "sensoryfx.mixins.json"
+
+[[accessTransformers]]
+file = "META-INF/accesstransformer.cfg"
+
+[[dependencies.sensoryfx]]
+modId = "neoforge"
+type = "required"
+versionRange = "[26.1,)"
+ordering = "NONE"
+side = "CLIENT"
+
+[[dependencies.sensoryfx]]
+modId = "minecraft"
+type = "required"
+versionRange = "[26.1.2]"
+ordering = "NONE"
+side = "CLIENT"
+
+[[dependencies.sensoryfx]]
+modId = "shatterlib"
+type = "required"
+versionRange = "[0.7.0.2,)"
+ordering = "AFTER"
+side = "CLIENT"
