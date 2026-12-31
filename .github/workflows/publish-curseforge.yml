@@ -1,0 +1,174 @@
+name: Publish to CurseForge
+
+on:
+  push:
+    tags:
+      # Release tags are v<mod_version>, e.g. v1.0.0+26.1.2. mod_version already
+      # ends in the Minecraft version, so the tag does not repeat it.
+      - 'v*'
+
+# Never run two publishes for the same tag at once, and never cancel one mid-upload.
+concurrency:
+  group: publish-${{ github.ref }}
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+
+      - name: Check CurseForge configuration
+        env:
+          CF_API_TOKEN: ${{ secrets.CF_API_TOKEN }}
+          CF_PROJECT_ID: ${{ vars.CF_PROJECT_ID }}
+        run: |
+          if [ -z "${CF_API_TOKEN}" ] || [ -z "${CF_PROJECT_ID}" ]; then
+            echo "::error::Set the CF_API_TOKEN secret and the CF_PROJECT_ID variable on this repository before publishing"
+            exit 1
+          fi
+
+      - name: Read gradle.properties
+        id: gradle_props
+        run: |
+          prop() { grep "^$1=" gradle.properties | cut -d'=' -f2- | tr -d '[:space:]'; }
+          MOD_ID=$(prop mod_id)
+          MOD_VERSION=$(prop mod_version)
+          MINECRAFT_VERSION=$(prop minecraft_version)
+          NEO_VERSION=$(prop neo_version)
+          # CurseForge groups game versions by major.minor, e.g. "Minecraft 26.1"
+          MINECRAFT_VERSION_GROUP=$(echo "${MINECRAFT_VERSION}" | cut -d'.' -f1,2)
+
+          {
+            echo "mod_id=${MOD_ID}"
+            echo "mod_version=${MOD_VERSION}"
+            echo "minecraft_version=${MINECRAFT_VERSION}"
+            echo "minecraft_version_group=${MINECRAFT_VERSION_GROUP}"
+            echo "neo_version=${NEO_VERSION}"
+            echo "jar_name=${MOD_ID}-neoforge-${MOD_VERSION}.jar"
+          } >> "$GITHUB_OUTPUT"
+
+          echo "Mod version from gradle.properties: ${MOD_VERSION}"
+          echo "Minecraft version: ${MINECRAFT_VERSION} (group ${MINECRAFT_VERSION_GROUP})"
+          echo "NeoForge version: ${NEO_VERSION}"
+
+      # Fail fast, before spending time on the build.
+      - name: Verify version consistency
+        env:
+          TAG: ${{ github.ref_name }}
+          MOD_VERSION: ${{ steps.gradle_props.outputs.mod_version }}
+          MINECRAFT_VERSION: ${{ steps.gradle_props.outputs.minecraft_version }}
+        run: |
+          if [ "${TAG}" != "v${MOD_VERSION}" ]; then
+            echo "::error::Tag ${TAG} does not match mod_version in gradle.properties (expected v${MOD_VERSION})"
+            exit 1
+          fi
+          if [[ "${MOD_VERSION}" != *"+${MINECRAFT_VERSION}" ]]; then
+            echo "::error::mod_version (${MOD_VERSION}) does not end in +${MINECRAFT_VERSION} (minecraft_version)"
+            exit 1
+          fi
+          if ! grep -qF "version = \"${MOD_VERSION}\"" src/main/resources/META-INF/neoforge.mods.toml; then
+            echo "::error::version in neoforge.mods.toml does not match mod_version (${MOD_VERSION})"
+            exit 1
+          fi
+          echo "✅ Version verification passed: ${TAG}"
+
+      - name: Set up JDK 25
+        uses: actions/setup-java@de7274f081f381c8f8158605e0321c36c376e2e6 # v6.0.1
+        with:
+          distribution: 'temurin'
+          java-version: '25'
+
+      # Also validates the checksum of gradle/wrapper/gradle-wrapper.jar.
+      - name: Setup Gradle
+        uses: gradle/actions/setup-gradle@3f5f9adaf7d9fecd50b5935e54106014257a94e6 # v6.4.0
+
+      - name: Build with Gradle
+        run: ./gradlew build --no-daemon
+
+      - name: Verify jar exists
+        env:
+          JAR_NAME: ${{ steps.gradle_props.outputs.jar_name }}
+        run: |
+          if [ ! -f "build/libs/${JAR_NAME}" ]; then
+            echo "::error::Expected jar not found: build/libs/${JAR_NAME}"
+            ls -la build/libs/
+            exit 1
+          fi
+          echo "✅ Found build/libs/${JAR_NAME}"
+
+      - name: Upload JAR as artifact
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: ${{ steps.gradle_props.outputs.mod_id }}-jar
+          path: build/libs/*.jar
+          retention-days: 30
+
+      - name: Extract changelog for version
+        id: changelog
+        env:
+          VERSION: ${{ steps.gradle_props.outputs.mod_version }}
+          RELEASE_URL: https://github.com/${{ github.repository }}/releases/tag/${{ github.ref_name }}
+        run: |
+          # Extract changelog for the specific version from CHANGELOG.md
+          # Look for version header like "## [0.3.1]" and extract content until next version header
+          awk -v version="$VERSION" '
+          BEGIN { found = 0; printing = 0 }
+          /^## \[/ {
+            if (found && printing) exit
+            if (index($0, "[" version "]")) {
+              found = 1
+              printing = 1
+              next
+            }
+          }
+          found && printing { print }
+          ' CHANGELOG.md > version_changelog.txt
+
+          # Check if we found a changelog for this version
+          if [ ! -s version_changelog.txt ]; then
+            echo "⚠️ Warning: No changelog found for version ${VERSION}"
+            echo "Using fallback changelog"
+            cat > version_changelog.txt << EOF
+          ## Changes in ${VERSION}
+
+          See the full changelog at: ${RELEASE_URL}
+          EOF
+          else
+            echo "✅ Found changelog for version ${VERSION}"
+          fi
+
+          # Output the changelog content for debugging
+          echo "Changelog content:"
+          cat version_changelog.txt
+
+          # Set the changelog as output (multiline)
+          {
+            echo 'changelog<<EOF'
+            cat version_changelog.txt
+            echo EOF
+          } >> "$GITHUB_OUTPUT"
+
+      # CurseForge rejects uploads without an environment version
+      # ("You must select at least one version from the environment group", errorCode 1021),
+      # so Client is always listed. Server is left out: the mod is client-only.
+      - name: Upload to CurseForge
+        uses: itsmeow/curseforge-upload@13f278adc4cc7b881555f87e6ea528387dd6492b # v3.1.0
+        with:
+          token: ${{ secrets.CF_API_TOKEN }}
+          project_id: ${{ vars.CF_PROJECT_ID }}
+          game_endpoint: minecraft
+          file_path: build/libs/${{ steps.gradle_props.outputs.jar_name }}
+          display_name: ${{ steps.gradle_props.outputs.jar_name }}
+          game_versions: "Minecraft ${{ steps.gradle_props.outputs.minecraft_version_group }}:${{ steps.gradle_props.outputs.minecraft_version }},NeoForge,Java 25,environment:Client"
+          release_type: release
+          changelog_type: markdown
+          changelog: ${{ steps.changelog.outputs.changelog }}
+          relations: "shatterbyte-lib:requiredDependency"

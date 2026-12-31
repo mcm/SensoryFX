@@ -25,10 +25,10 @@ A lightweight, client-only visual feedback mod for **Minecraft 26.1.2 (NeoForge)
 
 ## Building from Source
 
-Requires **JDK 25** and **Gradle 9**:
+Requires **JDK 25**:
 
 ```bash
-gradle build
+./gradlew build
 ```
 
 The built mod JAR is output to `build/libs/sensoryfx-neoforge-<version>.jar`.
