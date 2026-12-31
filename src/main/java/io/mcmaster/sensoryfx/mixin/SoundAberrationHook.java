@@ -1,7 +1,8 @@
 package io.mcmaster.sensoryfx.mixin;
 
-import io.mcmaster.sensoryfx.config.AberrationEntryData;
 import io.mcmaster.sensoryfx.config.FxConfigHub;
+import io.mcmaster.sensoryfx.preset.AberrationPreset;
+import io.mcmaster.sensoryfx.preset.FxPresets;
 import it.hurts.shatterbyte.shatterlib.module.chromatic_aberration.ChromaticAberration;
 import it.hurts.shatterbyte.shatterlib.module.chromatic_aberration.ChromaticAberrationManager;
 import net.minecraft.client.multiplayer.ClientLevel;
@@ -22,21 +23,24 @@ public abstract class SoundAberrationHook {
     private void sensoryfx$onPlaySound(double x, double y, double z, SoundEvent event,
                                        SoundSource source, float volume, float pitch,
                                        boolean distant, long seed, CallbackInfo ci) {
-        if (FxConfigHub.main == null || !FxConfigHub.main.enableChromaticAberration || FxConfigHub.aberration == null) {
+        if (FxConfigHub.main == null || !FxConfigHub.main.enableChromaticAberration) {
             return;
         }
-        AberrationEntryData entry = FxConfigHub.aberration.soundPresets
-                .get(event.location().toString());
+        float strength = FxConfigHub.main.chromaticAberrationStrength;
+        if (strength <= 0.0f) {
+            return;
+        }
+        AberrationPreset entry = FxPresets.CHROMATIC_ABERRATION.get(event.location());
         if (entry == null) {
             return;
         }
-        int fadeOut = entry.fadeOutTicks == -1 ? entry.durationTicks : entry.fadeOutTicks;
+        int fadeOut = entry.fadeOutTicks() == -1 ? entry.durationTicks() : entry.fadeOutTicks();
         ChromaticAberrationManager.add((Level) (Object) this, ChromaticAberration.builder(new Vec3(x, y, z))
-                .radius(event.getRange(volume) * entry.radiusScale)
-                .duration((int) (entry.durationTicks / pitch))
-                .fadeInTime((int) (entry.fadeInTicks / pitch))
+                .radius(event.getRange(volume) * entry.radiusScale())
+                .duration((int) (entry.durationTicks() / pitch))
+                .fadeInTime((int) (entry.fadeInTicks() / pitch))
                 .fadeOutTime(fadeOut)
-                .strength(entry.intensity)
+                .strength(entry.intensity() * strength)
                 .build());
     }
 }

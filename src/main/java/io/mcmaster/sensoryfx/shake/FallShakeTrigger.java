@@ -35,14 +35,14 @@ public final class FallShakeTrigger {
     }
 
     public static void onTick(Player player) {
-        if (FxConfigHub.shake == null) {
+        if (FxConfigHub.main == null) {
             return;
         }
-        float strength = FxConfigHub.shake.fallShake.strength;
+        float strength = FxConfigHub.main.fallShake.strength;
         if (strength <= 0.0f) {
             return;
         }
-        float threshold = FxConfigHub.shake.fallShake.speedThreshold;
+        float threshold = FxConfigHub.main.fallShake.speedThreshold;
         float s = speedMetric(new Vector3f(
                 (float) player.getDeltaMovement().x,
                 (float) player.getDeltaMovement().y,

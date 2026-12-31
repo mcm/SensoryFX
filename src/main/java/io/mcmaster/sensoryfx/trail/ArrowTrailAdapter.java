@@ -1,13 +1,13 @@
 package io.mcmaster.sensoryfx.trail;
 
-import io.mcmaster.sensoryfx.config.TrailEntryData;
+import io.mcmaster.sensoryfx.preset.TrailPreset;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.projectile.arrow.Arrow;
 
-/** Arrow trail: fade-in color is the arrow's stored color (config fade-in ignored). */
+/** Arrow trail: fade-in color is the arrow's stored color (preset head color ignored). */
 public class ArrowTrailAdapter extends GenericTrailAdapter {
 
-    public ArrowTrailAdapter(Entity entity, TrailEntryData cfg) {
+    public ArrowTrailAdapter(Entity entity, TrailPreset cfg) {
         super(entity, cfg);
     }
 

@@ -11,7 +11,7 @@ import java.util.UUID;
 
 /**
  * Active camera-shake store keyed by UUID. Insertion is gated by the screen-shake
- * master toggle; ticking steps and prunes expired effects at 20 Hz.
+ * master toggle and output is scaled by the global strength setting; ticking steps and prunes expired effects at 20 Hz.
  */
 public final class ShakeRegistry {
 
@@ -50,11 +50,17 @@ public final class ShakeRegistry {
         }
     }
 
+    /** Global strength multiplier, applied on read so config changes affect running shakes. */
+    private static float globalStrength() {
+        return FxConfigHub.main == null ? 1.0f : Math.max(0.0f, FxConfigHub.main.screenShakeStrength);
+    }
+
     /** Accumulate partial-tick-interpolated rotation and offset sums across active effects. */
     public static void accumulate(Vector3f rotationSum, Vector3f offsetSum, float partialTicks) {
+        float strength = globalStrength();
         for (CameraShakeEffect effect : EFFECTS.values()) {
-            rotationSum.add(new Vector3f(effect.prevRotation()).lerp(effect.currRotation(), partialTicks));
-            offsetSum.add(new Vector3f(effect.prevOffset()).lerp(effect.currOffset(), partialTicks));
+            rotationSum.add(new Vector3f(effect.prevRotation()).lerp(effect.currRotation(), partialTicks).mul(strength));
+            offsetSum.add(new Vector3f(effect.prevOffset()).lerp(effect.currOffset(), partialTicks).mul(strength));
         }
     }
 
@@ -64,6 +70,6 @@ public final class ShakeRegistry {
         for (CameraShakeEffect effect : EFFECTS.values()) {
             sum += effect.fovContribution(playerPos);
         }
-        return sum;
+        return sum * globalStrength();
     }
 }
