@@ -7,6 +7,10 @@ modId = "sensoryfx"
 version = "1.0.0+26.1.2"
 displayName = "SensoryFX"
 authors = "SensoryFX Contributors"
+logoFile = "sensoryfx_logo.png"
+logoBlur = true
+iconFile = "sensoryfx_logo.png"
+iconBlur = true
 description = '''Client-side visual feedback effects for Minecraft: sound-driven camera shake, entity ribbon trails, and chromatic aberration.'''
 
 [[mixins]]
