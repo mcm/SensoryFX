@@ -16,7 +16,7 @@ public class SensoryFxMod {
 
     public SensoryFxMod(IEventBus modBus, ModContainer container) {
         if (FMLEnvironment.getDist() == Dist.CLIENT) {
-            SensoryFxClient.init(container);
+            SensoryFxClient.init(modBus, container);
         }
     }
 }

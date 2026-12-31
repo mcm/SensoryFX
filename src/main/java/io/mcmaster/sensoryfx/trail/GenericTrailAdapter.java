@@ -1,6 +1,6 @@
 package io.mcmaster.sensoryfx.trail;
 
-import io.mcmaster.sensoryfx.config.TrailEntryData;
+import io.mcmaster.sensoryfx.preset.TrailPreset;
 import it.hurts.shatterbyte.shatterlib.module.particle.trail.EntityTrailProvider;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.util.Mth;
@@ -13,31 +13,31 @@ import net.minecraft.world.phys.Vec3;
  */
 public class GenericTrailAdapter extends EntityTrailProvider<Entity> {
 
-    protected final TrailEntryData cfg;
+    protected final TrailPreset cfg;
 
-    public GenericTrailAdapter(Entity entity, TrailEntryData cfg) {
+    public GenericTrailAdapter(Entity entity, TrailPreset cfg) {
         super(entity);
         this.cfg = cfg;
     }
 
     @Override
     public int getTrailMaxLength() {
-        return cfg.segmentCount;
+        return cfg.segmentCount();
     }
 
     @Override
     public int getTrailUpdateFrequency() {
-        return cfg.sampleInterval;
+        return cfg.sampleInterval();
     }
 
     @Override
     public double getTrailScale() {
-        return cfg.width;
+        return cfg.width();
     }
 
     @Override
     public boolean isTrailGrowing() {
-        return entity.getDeltaMovement().length() >= cfg.speedThreshold;
+        return entity.getDeltaMovement().length() >= cfg.speedThreshold();
     }
 
     @Override
@@ -47,12 +47,12 @@ public class GenericTrailAdapter extends EntityTrailProvider<Entity> {
 
     @Override
     public int getTrailFadeInColor() {
-        return cfg.headColor;
+        return cfg.headColor();
     }
 
     @Override
     public int getTrailFadeOutColor() {
-        return cfg.tailColor;
+        return cfg.tailColor();
     }
 
     @Override
@@ -64,13 +64,13 @@ public class GenericTrailAdapter extends EntityTrailProvider<Entity> {
                         Mth.lerp((double) partialTicks, entity.zo, entity.getZ()))
                 : entity.position();
         Vec3 p = base
-                .add(entity.getDeltaMovement().normalize().scale(-cfg.velocityLag))
-                .add(cfg.offsetX, cfg.offsetY, cfg.offsetZ);
+                .add(entity.getDeltaMovement().normalize().scale(-cfg.velocityLag()))
+                .add(cfg.offset());
         Player player = nearestPlayer();
         if (player != null) {
             Vec3 away = p.subtract(player.getEyePosition(partialTicks));
             if (away.length() > 1.0E-4) {
-                p = p.add(away.normalize().scale(cfg.cameraPullback));
+                p = p.add(away.normalize().scale(cfg.cameraPullback()));
             }
         }
         return p;

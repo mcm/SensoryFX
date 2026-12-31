@@ -1,0 +1,11 @@
+{
+  "width": 0.07,
+  "segment_count": 11,
+  "speed_threshold": 0.002,
+  "sample_interval": 1,
+  "head_color": "#FFFFE04A",
+  "tail_color": "#44FFAA00",
+  "offset": [0.0, 0.0, 0.0],
+  "camera_pullback": 0.0,
+  "velocity_lag": 0.0
+}

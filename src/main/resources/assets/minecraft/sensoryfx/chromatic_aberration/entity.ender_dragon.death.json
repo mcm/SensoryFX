@@ -1,0 +1,7 @@
+{
+  "radius_scale": 1.0,
+  "duration_ticks": 240,
+  "fade_in_ticks": 16,
+  "fade_out_ticks": -1,
+  "intensity": 0.04
+}

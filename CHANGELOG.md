@@ -10,4 +10,6 @@ CurseForge publish workflow uses the matching section as the release changelog.
 
 ### Added
 
-- Initial release for Minecraft 26.1.2 (NeoForge): configurable screen shake, entity ribbon trails, and chromatic aberration.
+- Initial release for Minecraft 26.1.2 (NeoForge): screen shake, entity ribbon trails, and chromatic aberration.
+- Resource packs can change, add, or turn off individual shake, trail, and chromatic aberration presets.
+- Config options for turning each effect on or off, scaling shake and chromatic aberration strength, and enabling fall shake.

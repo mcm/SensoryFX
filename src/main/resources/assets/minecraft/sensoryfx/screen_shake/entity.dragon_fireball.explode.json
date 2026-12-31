@@ -1,0 +1,12 @@
+{
+  "radius_scale": 0.2,
+  "rotation_strength": 0.1,
+  "position_strength": 0.38,
+  "fov_strength": 0.12,
+  "rotation_frequency": 6.0,
+  "position_frequency": 4.0,
+  "fov_frequency": 8.0,
+  "duration_ticks": 8,
+  "fade_in_ticks": 0,
+  "fade_out_ticks": -1
+}

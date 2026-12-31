@@ -1,64 +1,70 @@
 package io.mcmaster.sensoryfx.trail;
 
-import io.mcmaster.sensoryfx.config.TrailEntryData;
+import io.mcmaster.sensoryfx.config.FxConfigHub;
+import io.mcmaster.sensoryfx.preset.FxPresets;
+import io.mcmaster.sensoryfx.preset.TrailPreset;
 import it.hurts.shatterbyte.shatterlib.module.particle.trail.EntityTrailProvider;
 import it.hurts.shatterbyte.shatterlib.module.particle.trail.EntityTrailRegistry;
 import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.resources.Identifier;
 import net.minecraft.world.entity.Entity;
-import net.minecraft.world.entity.ExperienceOrb;
 import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.ExperienceOrb;
 import net.minecraft.world.entity.projectile.FireworkRocketEntity;
 import net.minecraft.world.entity.projectile.arrow.Arrow;
 import net.minecraft.world.entity.projectile.throwableitemprojectile.AbstractThrownPotion;
 
-import java.util.LinkedHashMap;
-import java.util.Map;
+import java.util.HashSet;
+import java.util.Set;
 
 /**
- * Iterates all entity types and registers a trail-provider factory for every type
- * whose registry-key string is a key of the trail table (insertion order preserved).
- * The factory returns null while the trails module is disabled.
+ * Registers a trail-provider factory for each entity type that has a trail preset.
+ * Factories look the preset up when an entity spawns, so resource reloads apply to
+ * new entities; they return null while the preset or the trails module is disabled.
  */
 public final class TrailProviderHub {
+
+    /** ShatterLib has no way to unregister, so each type is registered at most once. */
+    private static final Set<EntityType<?>> REGISTERED = new HashSet<>();
 
     private TrailProviderHub() {
     }
 
-    public static void registerAll(LinkedHashMap<String, TrailEntryData> table) {
-        for (EntityType<?> type : BuiltInRegistries.ENTITY_TYPE) {
-            String key = EntityType.getKey(type).toString();
-            TrailEntryData entry = table.get(key);
-            if (entry == null) {
-                continue;
-            }
-            register(type, entry);
+    /** Registers factories for preset IDs not seen before. IDs of absent entity types are ignored. */
+    public static void registerMissing(Set<Identifier> ids) {
+        for (Identifier id : ids) {
+            BuiltInRegistries.ENTITY_TYPE.getOptional(id).ifPresent(type -> {
+                if (REGISTERED.add(type)) {
+                    register(type, id);
+                }
+            });
         }
     }
 
     @SuppressWarnings({"unchecked", "rawtypes"})
-    private static void register(EntityType<?> type, TrailEntryData entry) {
+    private static void register(EntityType<?> type, Identifier id) {
         EntityTrailRegistry.registerProvider((EntityType) type, entity -> {
-            if (io.mcmaster.sensoryfx.config.FxConfigHub.main == null
-                    || !io.mcmaster.sensoryfx.config.FxConfigHub.main.enableEntityTrails) {
+            if (FxConfigHub.main == null || !FxConfigHub.main.enableEntityTrails) {
                 return null;
             }
-            return createAdapter(entity, entry);
+            TrailPreset preset = FxPresets.ENTITY_TRAILS.get(id);
+            return preset == null ? null : createAdapter(entity, preset);
         });
     }
 
-    static EntityTrailProvider<Entity> createAdapter(Entity entity, TrailEntryData entry) {
+    static EntityTrailProvider<Entity> createAdapter(Entity entity, TrailPreset preset) {
         if (entity instanceof Arrow arrow) {
-            return new ArrowTrailAdapter(arrow, entry);
+            return new ArrowTrailAdapter(arrow, preset);
         }
         if (entity instanceof ExperienceOrb orb) {
-            return new OrbTrailAdapter(orb, entry);
+            return new OrbTrailAdapter(orb, preset);
         }
         if (entity instanceof AbstractThrownPotion potion) {
-            return new PotionTrailAdapter(potion, entry);
+            return new PotionTrailAdapter(potion, preset);
         }
         if (entity instanceof FireworkRocketEntity rocket) {
-            return new RocketTrailAdapter(rocket, entry);
+            return new RocketTrailAdapter(rocket, preset);
         }
-        return new GenericTrailAdapter(entity, entry);
+        return new GenericTrailAdapter(entity, preset);
     }
 }

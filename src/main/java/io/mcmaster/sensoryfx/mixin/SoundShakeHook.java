@@ -1,7 +1,7 @@
 package io.mcmaster.sensoryfx.mixin;
 
-import io.mcmaster.sensoryfx.config.FxConfigHub;
-import io.mcmaster.sensoryfx.config.ShakeEntryData;
+import io.mcmaster.sensoryfx.preset.FxPresets;
+import io.mcmaster.sensoryfx.preset.ShakePreset;
 import io.mcmaster.sensoryfx.shake.CameraShakeEffect;
 import io.mcmaster.sensoryfx.shake.PositionShakeAnchor;
 import io.mcmaster.sensoryfx.shake.ShakeRegistry;
@@ -21,26 +21,22 @@ public abstract class SoundShakeHook {
     private void sensoryfx$onPlaySound(double x, double y, double z, SoundEvent event,
                                        SoundSource source, float volume, float pitch,
                                        boolean distant, long seed, CallbackInfo ci) {
-        if (FxConfigHub.shake == null) {
-            return;
-        }
-        ShakeEntryData entry = FxConfigHub.shake.soundPresets
-                .get(event.location().toString());
+        ShakePreset entry = FxPresets.SCREEN_SHAKE.get(event.location());
         if (entry == null) {
             return;
         }
-        int fadeOut = entry.fadeOutTicks == -1 ? entry.durationTicks : entry.fadeOutTicks;
+        int fadeOut = entry.fadeOutTicks() == -1 ? entry.durationTicks() : entry.fadeOutTicks();
         ShakeRegistry.add(CameraShakeEffect.builder()
                 .anchor(new PositionShakeAnchor(x, y, z))
-                .rangeMultiplier(event.getRange(volume) * entry.radiusScale)
-                .rotationAmplitude(entry.rotStrength)
-                .offsetAmplitude(entry.posStrength)
-                .fovAmplitude(entry.fovStrength)
-                .rotationSpeed(entry.rotFrequency)
-                .offsetSpeed(entry.posFrequency)
-                .fovSpeed(entry.fovFrequency)
-                .duration((int) (entry.durationTicks / pitch))
-                .fadeInTime((int) (entry.fadeInTicks / pitch))
+                .rangeMultiplier(event.getRange(volume) * entry.radiusScale())
+                .rotationAmplitude(entry.rotationStrength())
+                .offsetAmplitude(entry.positionStrength())
+                .fovAmplitude(entry.fovStrength())
+                .rotationSpeed(entry.rotationFrequency())
+                .offsetSpeed(entry.positionFrequency())
+                .fovSpeed(entry.fovFrequency())
+                .duration((int) (entry.durationTicks() / pitch))
+                .fadeInTime((int) (entry.fadeInTicks() / pitch))
                 .fadeOutTime(fadeOut)
                 .build());
     }
