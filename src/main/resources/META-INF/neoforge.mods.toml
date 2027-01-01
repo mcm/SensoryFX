@@ -4,7 +4,7 @@ license = "MIT"
 
 [[mods]]
 modId = "sensoryfx"
-version = "1.0.0+26.1.2"
+version = "${mod_version}"
 displayName = "SensoryFX"
 authors = "SensoryFX Contributors"
 logoFile = "sensoryfx_logo.png"

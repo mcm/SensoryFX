@@ -6,7 +6,7 @@
 #   • Build (compile + Gradle `check`, which runs any unit tests)
 #   • Build output verification (jar name, mod metadata version, mixin config)
 #   • Jar size report (job summary)
-#   • Release readiness (advisory — CHANGELOG entry for mod_version)
+#   • Release readiness (advisory — CHANGELOG section for the next release)
 #   • Semgrep SAST (community + Trail of Bits rules)
 #   • Secret scanning (TruffleHog)
 #   • Concurrency control (auto-cancel stale PR runs)
@@ -58,7 +58,10 @@ jobs:
     name: Build
     runs-on: ubuntu-latest
     steps:
+      # Full history and tags: build.gradle derives the version from git describe.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
 
       - uses: actions/setup-java@de7274f081f381c8f8158605e0321c36c376e2e6 # v6.0.1
         with:
@@ -72,13 +75,16 @@ jobs:
       - name: Build
         run: ./gradlew build --no-daemon
 
-      - name: Read gradle.properties
+      - name: Read mod id and version
         id: props
         run: |
           prop() { grep "^$1=" gradle.properties | cut -d'=' -f2- | tr -d '[:space:]'; }
+          # tail: the Gradle wrapper can print its own output first
+          MOD_VERSION=$(./gradlew -q printVersion --no-daemon | tail -n 1)
+          echo "Mod version: ${MOD_VERSION}"
           {
             echo "mod_id=$(prop mod_id)"
-            echo "mod_version=$(prop mod_version)"
+            echo "mod_version=${MOD_VERSION}"
           } >> "$GITHUB_OUTPUT"
 
       - name: Verify build output
@@ -95,9 +101,9 @@ jobs:
           echo "✅ Found $JAR"
 
           TOML=$(unzip -p "$JAR" META-INF/neoforge.mods.toml)
-          # The version is hardcoded in neoforge.mods.toml, so catch it drifting from gradle.properties.
+          # Gradle fills in the version; make sure the placeholder was expanded.
           if ! grep -qF "version = \"${MOD_VERSION}\"" <<< "$TOML"; then
-            echo "::error file=src/main/resources/META-INF/neoforge.mods.toml::version does not match mod_version (${MOD_VERSION})"
+            echo "::error file=src/main/resources/META-INF/neoforge.mods.toml::version does not match the build version (${MOD_VERSION})"
             exit 1
           fi
           echo "✅ neoforge.mods.toml has version ${MOD_VERSION}"
@@ -133,14 +139,23 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
 
-      - name: Check CHANGELOG entry for mod_version
+      # The top section should be [Unreleased], or a version about to be tagged.
+      - name: Check CHANGELOG section for the next release
         run: |
-          MOD_VERSION=$(grep '^mod_version=' gradle.properties | cut -d'=' -f2- | tr -d '[:space:]')
-          if grep -qF "## [${MOD_VERSION}]" CHANGELOG.md; then
-            echo "✅ CHANGELOG.md has an entry for ${MOD_VERSION}"
+          TOP=$(sed -n 's/^## \[\([^]]*\)\].*/\1/p' CHANGELOG.md | head -n 1)
+          if [ "${TOP}" = "Unreleased" ]; then
+            echo "✅ CHANGELOG.md has an [Unreleased] section"
+          elif [ -z "${TOP}" ]; then
+            echo "::warning file=CHANGELOG.md::No version sections found in CHANGELOG.md"
+          elif ! git rev-parse -q --verify "refs/tags/v${TOP}" > /dev/null; then
+            echo "✅ CHANGELOG.md is ready to release ${TOP} (tag v${TOP} does not exist yet)"
+          elif [ "$(git rev-parse "v${TOP}^{commit}")" = "$(git rev-parse HEAD)" ]; then
+            echo "✅ This commit is the ${TOP} release"
           else
-            echo "::warning file=CHANGELOG.md::No CHANGELOG.md entry for mod_version ${MOD_VERSION}. Add a '## [${MOD_VERSION}]' section before tagging v${MOD_VERSION}, or the CurseForge release will use a fallback changelog."
+            echo "::warning file=CHANGELOG.md::${TOP} is already released. Add an '## [Unreleased]' section for changes since then."
           fi
 
   # ===========================================================================

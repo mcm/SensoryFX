@@ -3,7 +3,36 @@ plugins {
     id 'net.neoforged.moddev' version '2.0.152'
 }
 
-version = mod_version
+// The version comes from git tags named v<version>+<minecraft_version>:
+//   on the tag               1.0.0+26.1.2
+//   3 commits after it       1.0.0+26.1.2.dev3.g7ef9b0c
+//   with uncommitted changes ...dev3.g7ef9b0c.dirty
+//   no matching tag, or no git checkout   0.0.0+26.1.2.dev
+def versionFromGit = {
+    def fallback = "0.0.0+${minecraft_version}.dev".toString()
+    // Don't pick up an enclosing repository when built from a source archive.
+    if (!file('.git').exists()) return fallback
+
+    def described
+    try {
+        described = providers.exec {
+            workingDir = projectDir
+            commandLine 'git', 'describe', '--tags', '--long', '--dirty', '--match', "v[0-9]*+${minecraft_version}"
+            ignoreExitValue = true
+        }.standardOutput.asText.get().trim()
+    } catch (Exception e) {
+        logger.warn("Could not run git, using version ${fallback}: ${e.message}")
+        return fallback
+    }
+
+    def match = described =~ /^v(.+)-(\d+)-(g[0-9a-f]+)(-dirty)?$/
+    if (!match.matches()) return fallback
+    def (tagVersion, distance, commit, dirty) = match[0].drop(1)
+    if (distance == '0' && !dirty) return tagVersion
+    return "${tagVersion}.dev${distance}.${commit}${dirty ? '.dirty' : ''}".toString()
+}
+
+version = versionFromGit()
 group = mod_group_id
 
 base {
@@ -43,6 +72,20 @@ dependencies {
 
 tasks.withType(JavaCompile).configureEach {
     options.encoding = 'UTF-8'
+}
+
+tasks.named('processResources', ProcessResources) {
+    def props = [mod_version: project.version.toString()]
+    inputs.properties(props)
+    filesMatching('META-INF/neoforge.mods.toml') {
+        expand(props)
+    }
+}
+
+// Used by the GitHub Actions workflows: ./gradlew -q printVersion
+tasks.register('printVersion') {
+    def v = project.version.toString()
+    doLast { println v }
 }
 
 tasks.named('test', Test) {
